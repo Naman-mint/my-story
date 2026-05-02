@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>a story about me</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:#000}
+body{font-family:'DM Mono',monospace}
+
+#stage{
+  width:100vw;height:100vh;
+  position:relative;overflow:hidden;
+  background:#050508;
+}
+
+canvas{position:absolute;inset:0;width:100%;height:100%}
+
+/* Cinematic letterbox */
+#top-bar,#bot-bar{
+  position:absolute;left:0;right:0;height:60px;
+  background:#000;z-index:20;
+  transition:height 0.8s cubic-bezier(0.77,0,0.18,1);
+}
+#top-bar{top:0}
+#bot-bar{bottom:0}
+body.open #top-bar,body.open #bot-bar{height:0px}
+
+/* Subtitles */
+#subtitle{
+  position:absolute;bottom:80px;left:50%;transform:translateX(-50%);
+  z-index:30;text-align:center;
+  opacity:0;transition:opacity 0.5s;
+  pointer-events:none;width:90%;max-width:600px;
+}
+#subtitle.show{opacity:1}
+#subtitle .who{
+  font-family:'DM Mono',monospace;font-size:10px;
+  letter-spacing:3px;text-transform:uppercase;
+  color:rgba(255,255,255,0.35);margin-bottom:8px;
+}
+#subtitle .line{
+  font-family:'Playfair Display',serif;font-size:18px;
+  color:rgba(255,255,255,0.9);line-height:1.5;
+  text-shadow:0 2px 20px rgba(0,0,0,0.8);
+}
+#subtitle .line em{color:rgba(255,220,100,0.95);font-style:italic}
+
+/* Scene title */
+#scene-title{
+  position:absolute;top:0;left:0;right:0;bottom:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  z-index:25;pointer-events:none;
+  opacity:0;
+}
+#scene-title.show{animation:titleIn 2.5s forwards}
+@keyframes titleIn{
+  0%{opacity:0;transform:translateY(20px)}
+  20%{opacity:1;transform:translateY(0)}
+  75%{opacity:1}
+  100%{opacity:0}
+}
+#scene-title .chapter{
+  font-family:'DM Mono',monospace;font-size:10px;
+  letter-spacing:4px;text-transform:uppercase;color:rgba(255,255,255,0.3);
+  margin-bottom:12px;
+}
+#scene-title .name{
+  font-family:'Playfair Display',serif;font-size:52px;
+  font-weight:700;color:rgba(255,255,255,0.9);
+  text-shadow:0 0 60px rgba(255,255,255,0.1);
+}
+
+/* Vignette */
+#vignette{
+  position:absolute;inset:0;z-index:10;pointer-events:none;
+  background:radial-gradient(ellipse at center,transparent 40%,rgba(0,0,0,0.7) 100%);
+}
+
+/* Wipe transition */
+#wipe{
+  position:absolute;inset:0;z-index:50;pointer-events:none;
+  background:#000;opacity:0;
+  transition:opacity 0.35s;
+}
+#wipe.fade{opacity:1}
+
+/* Nav */
+#nav{
+  position:absolute;bottom:20px;left:0;right:0;
+  z-index:40;display:flex;align-items:center;justify-content:center;gap:16px;
+}
+#nav-btn{
+  background:rgba(255,255,255,0.07);
+  border:0.5px solid rgba(255,255,255,0.2);
+  color:rgba(255,255,255,0.7);
+  font-family:'DM Mono',monospace;font-size:12px;
+  padding:10px 28px;border-radius:40px;cursor:pointer;
+  letter-spacing:1px;
+  transition:background 0.2s,border-color 0.2s;
+  -webkit-tap-highlight-color:transparent;
+}
+#nav-btn:hover{background:rgba(255,255,255,0.14);border-color:rgba(255,255,255,0.35)}
+#dots{display:flex;gap:8px;align-items:center}
+.dot{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,0.2);transition:all 0.3s}
+.dot.on{background:#fff;transform:scale(1.3)}
+
+/* Grain overlay */
+#grain{
+  position:absolute;inset:0;z-index:15;opacity:0.035;pointer-events:none;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+  background-size:256px 256px;
+}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c"></canvas>
+  <div id="vignette"></div>
+  <div id="grain"></div>
+  <div id="top-bar"></div>
+  <div id="bot-bar"></div>
+  <div id="wipe"></div>
+  <div id="scene-title"><div class="chapter" id="st-chapter"></div><div class="name" id="st-name"></div></div>
+  <div id="subtitle"><div class="who" id="sub-who"></div><div class="line" id="sub-line"></div></div>
+  <div id="nav">
+    <div id="dots"></div>
+    <button id="nav-btn" onclick="advance()">tap to continue →</button>
+  </div>
+</div>
+
+<script>
+const canvas=document.getElementById('c');
+const ctx=canvas.getContext('2d');
+let W,H;
+
+function resize(){
+  W=canvas.width=window.innerWidth;
+  H=canvas.height=window.innerHeight;
+}
+resize();
+window.addEventListener('resize',resize);
+
+// ---- STORY STRUCTURE ----
+// Each "beat" is one tap forward.
+// scene = which canvas renderer
+// phase = sub-state within that renderer
+// text = subtitle
+
+const BEATS=[
+  // PROLOGUE
+  {scene:'prologue',phase:0,chapter:'',title:'a story about me',who:'',text:'this is not a portfolio.<br>this is not a bio.<br>this is just... <em>me</em>.',delay:800},
+  {scene:'prologue',phase:1,chapter:'',title:'',who:'',text:'somewhere out there, someone keeps asking who I am.<br>so let me show you.',delay:600},
+
+  // COURT — transition card
+  {scene:'transition',phase:0,chapter:'i.',title:'the court',who:'',text:'',delay:100},
+  {scene:'tennis',phase:0,chapter:'i.',title:'',who:'narrator',text:'a lazy sunday. the court is empty. except—',delay:700},
+  {scene:'tennis',phase:1,chapter:'i.',title:'',who:'her',text:'"are you actually going to beat me?"',delay:600},
+  {scene:'tennis',phase:2,chapter:'i.',title:'',who:'me',text:'"i let you win the warm-up. <em>this</em> is the match."',delay:600},
+  {scene:'tennis',phase:3,chapter:'i.',title:'',who:'narrator',text:'the rally goes on. longer than expected.',delay:600},
+  {scene:'tennis',phase:4,chapter:'i.',title:'',who:'narrator',text:'he wins the point. cleanly.',delay:500},
+  {scene:'tennis',phase:5,chapter:'i.',title:'',who:'me',text:'"15-love. and yes — i do keep count."',delay:600},
+
+  // CHESS — transition card
+  {scene:'transition',phase:1,chapter:'ii.',title:'the board',who:'',text:'',delay:100},
+  {scene:'chess',phase:0,chapter:'ii.',title:'',who:'narrator',text:'same afternoon. different battle.',delay:700},
+  {scene:'chess',phase:1,chapter:'ii.',title:'',who:'narrator',text:'she watches him play. quietly. then—',delay:700},
+  {scene:'chess',phase:2,chapter:'ii.',title:'',who:'her',text:'"...are you calculating 15 moves ahead right now?"',delay:600},
+  {scene:'chess',phase:3,chapter:'ii.',title:'',who:'her',text:'"that\'s kind of nerdy."',delay:500},
+  {scene:'chess',phase:4,chapter:'ii.',title:'',who:'me',text:'"i prefer <em>strategically patient.</em><br>checkmate, by the way."',delay:600},
+
+  // DANCE — transition card
+  {scene:'transition',phase:2,chapter:'iii.',title:'the floor',who:'',text:'',delay:100},
+  {scene:'dance',phase:0,chapter:'iii.',title:'',who:'narrator',text:'that night. the lights go down.',delay:700},
+  {scene:'dance',phase:1,chapter:'iii.',title:'',who:'narrator',text:'he doesn\'t look around. he just... moves.',delay:700},
+  {scene:'dance',phase:2,chapter:'iii.',title:'',who:'narrator',text:'people notice. she notices.',delay:600},
+  {scene:'dance',phase:3,chapter:'iii.',title:'',who:'her',text:'"ok — what song is this? give me one to play next."',delay:600},
+  {scene:'dance',phase:4,chapter:'iii.',title:'',who:'me',text:'"Macarena. the original. 1995. timeless."',delay:500},
+  {scene:'dance',phase:5,chapter:'iii.',title:'',who:'her',text:'"...bro."',delay:400},
+  {scene:'dance',phase:6,chapter:'iii.',title:'',who:'me',text:'"the footwork was still elite."',delay:500},
+
+  // MAGIC — transition card
+  {scene:'transition',phase:3,chapter:'iv.',title:'the trick',who:'',text:'',delay:100},
+  {scene:'magic',phase:0,chapter:'iv.',title:'',who:'me',text:'"fine. no more song suggestions. watch this."',delay:700},
+  {scene:'magic',phase:1,chapter:'iv.',title:'',who:'narrator',text:'he pulls out a deck. she rolls her eyes.',delay:600},
+  {scene:'magic',phase:2,chapter:'iv.',title:'',who:'narrator',text:'pick a card. any card. mentally.',delay:700},
+  {scene:'magic',phase:3,chapter:'iv.',title:'',who:'me',text:'"was it... the ace of spades?"',delay:600},
+  {scene:'magic',phase:4,chapter:'iv.',title:'',who:'her',text:'"HOW. how did you—"',delay:500},
+  {scene:'magic',phase:5,chapter:'iv.',title:'',who:'me',text:'"i told you. <em>strategically patient.</em>"',delay:600},
+
+  // PEACE — transition card
+  {scene:'transition',phase:4,chapter:'v.',title:'the quiet',who:'',text:'',delay:100},
+  {scene:'chill',phase:0,chapter:'v.',title:'',who:'narrator',text:'later. quieter. just the two of them.',delay:700},
+  {scene:'chill',phase:1,chapter:'v.',title:'',who:'her',text:'"you\'re kind of a boomer, you know that?"',delay:600},
+  {scene:'chill',phase:2,chapter:'v.',title:'',who:'me',text:'"i use dark mode, listen to vinyl, and just did a card trick.<br>pick a lane."',delay:600},
+  {scene:'chill',phase:3,chapter:'v.',title:'',who:'her',text:'"...okay fine. you\'re not a boomer."',delay:500},
+  {scene:'chill',phase:4,chapter:'v.',title:'',who:'me',text:'"i know."',delay:400},
+
+  // END
+  {scene:'end',phase:0,chapter:'',title:'',who:'',text:'',delay:0},
+];
+
+let beatIdx=0;
+let t=0;
+let animRunning=true;
+let transitioning=false;
+
+// ---- SUBTITLE ENGINE ----
+function showSub(who,html,delay){
+  const sub=document.getElementById('subtitle');
+  const whoEl=document.getElementById('sub-who');
+  const lineEl=document.getElementById('sub-line');
+  sub.classList.remove('show');
+  setTimeout(()=>{
+    whoEl.textContent=who||'';
+    lineEl.innerHTML=html||'';
+    sub.classList.add('show');
+  },delay||300);
+}
+function hideSub(){document.getElementById('subtitle').classList.remove('show');}
+
+// ---- SCENE TITLE ENGINE ----
+function showTitle(chapter,name){
+  const el=document.getElementById('scene-title');
+  document.getElementById('st-chapter').textContent=chapter;
+  document.getElementById('st-name').textContent=name;
+  el.classList.remove('show');
+  void el.offsetWidth;
+  el.classList.add('show');
+}
+
+// ---- DOTS ----
+const CHAPTERS=['i','ii','iii','iv','v'];
+const dotsEl=document.getElementById('dots');
+for(let i=0;i<5;i++){const d=document.createElement('div');d.className='dot';dotsEl.appendChild(d)}
+function updateDots(chapter){
+  const num=['i.','ii.','iii.','iv.','v.'];
+  document.querySelectorAll('.dot').forEach((d,i)=>d.classList.toggle('on',num[i]===chapter));
+}
+
+// ---- WIPE TRANSITION ----
+function wipeIn(cb){
+  const w=document.getElementById('wipe');
+  w.classList.add('fade');
+  setTimeout(()=>{cb();setTimeout(()=>w.classList.remove('fade'),350);},350);
+}
+
+// ---- DRAWING UTILITIES ----
+function lerp(a,b,t){return a+(b-a)*t}
+function easeOut(t){return 1-Math.pow(1-t,3)}
+function easeInOut(t){return t<0.5?4*t*t*t:(t-1)*(2*t-2)*(2*t-2)+1}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+
+function drawGround(y,alpha=1){
+  ctx.save();
+  ctx.strokeStyle=`rgba(255,255,255,${0.06*alpha})`;
+  ctx.lineWidth=0.5;
+  ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();
+  ctx.restore();
+}
+
+function drawGradBg(c1,c2){
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,c1);g.addColorStop(1,c2);
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+}
+
+// Silhouette person — walking/standing
+function person(x,y,s,opts={}){
+  const {color='rgba(255,255,255,0.88)',alpha=1,legPhase=0,armPhase=0,sitting=false,lean=0}=opts;
+  ctx.save();
+  ctx.globalAlpha=alpha;
+  ctx.fillStyle=color;
+  ctx.translate(x,y);
+  ctx.rotate(lean);
+
+  // head
+  ctx.beginPath();ctx.arc(0,-s*1.72,s*0.21,0,Math.PI*2);ctx.fill();
+
+  if(sitting){
+    // torso
+    ctx.beginPath();
+    ctx.moveTo(-s*0.17,-s*1.5);
+    ctx.lineTo(-s*0.2,-s*0.55);
+    ctx.lineTo(s*0.2,-s*0.55);
+    ctx.lineTo(s*0.17,-s*1.5);ctx.closePath();ctx.fill();
+    // legs (bent)
+    ctx.beginPath();ctx.moveTo(-s*0.1,-s*0.55);ctx.lineTo(-s*0.1,0);ctx.lineTo(s*0.35,0);ctx.lineTo(s*0.38,-s*0.12);ctx.lineTo(s*0.05,-s*0.12);ctx.lineTo(s*0.05,-s*0.55);ctx.closePath();ctx.fill();
+    ctx.beginPath();ctx.moveTo(s*0.07,-s*0.55);ctx.lineTo(s*0.07,0);ctx.lineTo(s*0.5,0);ctx.lineTo(s*0.53,-s*0.12);ctx.lineTo(s*0.2,-s*0.12);ctx.lineTo(s*0.2,-s*0.55);ctx.closePath();ctx.fill();
+  } else {
+    // torso
+    ctx.beginPath();
+    ctx.moveTo(-s*0.17,-s*1.5);
+    ctx.lineTo(-s*0.22,-s*0.6);
+    ctx.lineTo(s*0.22,-s*0.6);
+    ctx.lineTo(s*0.17,-s*1.5);ctx.closePath();ctx.fill();
+    // legs
+    const la=Math.sin(legPhase)*0.32;
+    ctx.save();ctx.translate(-s*0.1,-s*0.6);ctx.rotate(la);
+    ctx.fillRect(-s*0.1,0,s*0.18,s*0.65);
+    ctx.fillRect(-s*0.12,s*0.55,s*0.18,s*0.45);ctx.restore();
+    ctx.save();ctx.translate(s*0.1,-s*0.6);ctx.rotate(-la);
+    ctx.fillRect(-s*0.08,0,s*0.18,s*0.65);
+    ctx.fillRect(-s*0.1,s*0.55,s*0.18,s*0.45);ctx.restore();
+  }
+
+  // arms
+  const aa=Math.sin(armPhase)*0.35;
+  ctx.save();ctx.translate(-s*0.2,-s*1.3);ctx.rotate(-0.3+aa+opts.leftArmExtra||0);
+  ctx.fillRect(-s*0.08,-s*0.05,s*0.14,s*0.6);ctx.restore();
+  ctx.save();ctx.translate(s*0.2,-s*1.3);ctx.rotate(0.3-aa+opts.rightArmExtra||0);
+  ctx.fillRect(-s*0.06,-s*0.05,s*0.14,s*0.6);ctx.restore();
+
+  ctx.restore();
+}
+
+// Racket arm override
+function personWithRacket(x,y,s,racketAngle,flip,opts={}){
+  ctx.save();
+  if(flip){ctx.scale(-1,1);x=-x;}
+  person(x,y,s,{...opts,rightArmExtra:racketAngle});
+  // racket
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.translate(s*0.2,-s*1.3);
+  ctx.rotate(0.3+racketAngle);
+  ctx.fillStyle=opts.color||'rgba(255,255,255,0.88)';
+  ctx.globalAlpha=opts.alpha||1;
+  ctx.fillRect(-s*0.06,-s*0.05,s*0.12,s*0.55);
+  // racket head
+  ctx.strokeStyle=opts.color||'rgba(255,255,255,0.88)';
+  ctx.globalAlpha=(opts.alpha||1)*0.9;
+  ctx.lineWidth=s*0.06;
+  ctx.beginPath();ctx.arc(0,s*0.68,s*0.3,0,Math.PI*2);ctx.stroke();
+  ctx.restore();
+  ctx.restore();
+}
+
+function drawBall(x,y,r=8){
+  ctx.save();
+  ctx.fillStyle='rgba(180,255,80,0.95)';
+  ctx.shadowColor='rgba(180,255,80,0.5)';
+  ctx.shadowBlur=12;
+  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+}
+
+function drawCourt(alpha=1){
+  ctx.save();ctx.globalAlpha=alpha;
+  const cx=W/2,top=H*0.3,bot=H*0.78,lft=W*0.15,rgt=W*0.85;
+  ctx.strokeStyle='rgba(255,255,255,0.09)';ctx.lineWidth=1;
+  ctx.strokeRect(lft,top,rgt-lft,bot-top);
+  // service line
+  ctx.beginPath();ctx.moveTo(lft,top+(bot-top)*0.4);ctx.lineTo(rgt,top+(bot-top)*0.4);ctx.stroke();
+  // center
+  ctx.beginPath();ctx.moveTo(cx,top);ctx.lineTo(cx,bot);ctx.stroke();
+  // net
+  ctx.strokeStyle='rgba(255,255,255,0.25)';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(lft,H*0.55);ctx.lineTo(rgt,H*0.55);ctx.stroke();
+  ctx.restore();
+}
+
+function drawChessBoard(cx,cy,size,alpha=1){
+  ctx.save();ctx.globalAlpha=alpha;
+  const sq=size/8;
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+    ctx.fillStyle=(r+c)%2?'rgba(0,0,0,0.3)':'rgba(255,255,255,0.07)';
+    ctx.fillRect(cx-size/2+c*sq,cy-size/2+r*sq,sq-0.5,sq-0.5);
+  }
+  ctx.strokeStyle='rgba(255,255,255,0.12)';ctx.lineWidth=0.5;
+  ctx.strokeRect(cx-size/2,cy-size/2,size,size);
+  ctx.restore();
+}
+
+function drawTable(cx,y,w,alpha=1){
+  ctx.save();ctx.globalAlpha=alpha;
+  ctx.fillStyle='rgba(255,255,255,0.05)';
+  ctx.fillRect(cx-w/2,y,w,14);
+  ctx.fillRect(cx-w/2+20,y+14,18,50);
+  ctx.fillRect(cx+w/2-38,y+14,18,50);
+  ctx.restore();
+}
+
+function drawSpotlight(cx,cy,r,alpha){
+  const g=ctx.createRadialGradient(cx,cy,0,cx,cy,r);
+  g.addColorStop(0,`rgba(255,240,200,${alpha*0.15})`);
+  g.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();
+}
+
+function drawStar(cx,cy,r,alpha){
+  ctx.save();ctx.globalAlpha=alpha;
+  ctx.fillStyle='rgba(255,220,80,1)';
+  ctx.beginPath();
+  for(let i=0;i<10;i++){
+    const rad=i%2?r*0.4:r;
+    const a=Math.PI/5*i-Math.PI/2;
+    i?ctx.lineTo(cx+Math.cos(a)*rad,cy+Math.sin(a)*rad):ctx.moveTo(cx+Math.cos(a)*rad,cy+Math.sin(a)*rad);
+  }ctx.closePath();ctx.fill();ctx.restore();
+}
+
+function drawFloatingText(text,x,y,alpha,size=13){
+  ctx.save();ctx.globalAlpha=alpha;
+  ctx.font=`400 ${size}px 'DM Mono',monospace`;
+  ctx.fillStyle='rgba(255,255,255,0.7)';
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(text,x,y);ctx.restore();
+}
+
+// ---- PARTICLE SYSTEM ----
+let particles=[];
+function spawnParticles(x,y,n,opts={}){
+  for(let i=0;i<n;i++){
+    const angle=Math.random()*Math.PI*2;
+    const speed=(opts.speed||2)+Math.random()*(opts.speedVar||3);
+    particles.push({
+      x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed-(opts.upBias||1),
+      life:1,decay:0.01+Math.random()*0.02,
+      r:(opts.rMin||2)+Math.random()*(opts.rMax||4),
+      color:opts.color||'rgba(255,220,80,1)',
+      gravity:opts.gravity||0.05
+    });
+  }
+}
+function updateParticles(){
+  particles=particles.filter(p=>p.life>0);
+  particles.forEach(p=>{
+    p.x+=p.vx;p.y+=p.vy;p.vy+=p.gravity;
+    p.life-=p.decay;
+    ctx.save();ctx.globalAlpha=Math.max(0,p.life*0.8);
+    ctx.fillStyle=p.color;
+    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();
+    ctx.restore();
+  });
+}
+
+// ---- SCENE STATES ----
+let sceneT=0; // time within current scene phase
+
+// ---- RENDERERS ----
+const scenes={
+
+  prologue(phase){
+    drawGradBg('#05050a','#0a0810');
+    // stars
+    for(let i=0;i<60;i++){
+      const sx=((i*197.3)%1)*W, sy=((i*113.7)%1)*H*0.7;
+      const pulse=0.04+0.06*Math.abs(Math.sin(t*0.3+i));
+      ctx.fillStyle=`rgba(255,255,255,${pulse})`;
+      ctx.beginPath();ctx.arc(sx,sy,0.7,0,Math.PI*2);ctx.fill();
+    }
+    if(phase===0){
+      // single silhouette in spotlight
+      const yg=H*0.82;
+      drawGround(yg);
+      drawSpotlight(W/2,yg,260,0.8);
+      person(W/2,yg,H*0.12,{color:'rgba(255,255,255,0.85)',legPhase:t*0.3,armPhase:t*0.3});
+    } else {
+      const yg=H*0.82;
+      drawGround(yg);
+      drawSpotlight(W/2,yg,300,0.6);
+      person(W/2,yg,H*0.12,{color:'rgba(255,255,255,0.85)',lean:Math.sin(t*0.5)*0.015});
+      // girl silhouette fading in
+      const ga=clamp(sceneT/1.5,0,0.45);
+      person(W*0.62,yg,H*0.1,{color:'rgba(255,255,255,0.55)',alpha:ga,lean:-0.05});
+    }
+  },
+
+  transition(phase){
+    const titles=[
+      ['i.','the court'],
+      ['ii.','the board'],
+      ['iii.','the floor'],
+      ['iv.','the trick'],
+      ['v.','the quiet'],
+    ];
+    drawGradBg('#000','#050508');
+    // horizontal line
+    ctx.strokeStyle='rgba(255,255,255,0.08)';ctx.lineWidth=0.5;
+    ctx.beginPath();ctx.moveTo(W*0.2,H/2);ctx.lineTo(W*0.8,H/2);ctx.stroke();
+    // chapter label
+    ctx.font=`300 11px 'DM Mono',monospace`;
+    ctx.fillStyle='rgba(255,255,255,0.2)';
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(titles[phase][0],W/2,H/2-30);
+    ctx.font=`700 58px 'Playfair Display',serif`;
+    ctx.fillStyle='rgba(255,255,255,0.85)';
+    ctx.fillText(titles[phase][1],W/2,H/2+18);
+  },
+
+  tennis(phase){
+    drawGradBg('#040810','#080c18');
+    const yg=H*0.8;
+    drawCourt(1);
+    drawGround(yg);
+
+    const me={x:W*0.28,y:yg};
+    const her={x:W*0.72,y:yg};
+
+    if(phase===0){
+      // both walking onto court
+      const inT=clamp(sceneT/1.5,0,1);
+      person(lerp(-80,me.x,easeOut(inT)),yg,H*0.11,{legPhase:t*4,armPhase:t*4});
+      person(lerp(W+80,her.x,easeOut(inT)),yg,H*0.1,{color:'rgba(255,255,255,0.55)',legPhase:t*4+Math.PI,armPhase:t*4+Math.PI});
+    } else if(phase<=3){
+      // rally!
+      const rallyT=t*2.5;
+      const ping=(Math.sin(rallyT)+1)/2; // 0 to 1
+      const bx=lerp(me.x+60,her.x-60,ping);
+      const by=yg-H*0.2*Math.abs(Math.sin(rallyT*Math.PI));
+      if(phase<=3)drawBall(bx,by,9);
+      // racket angles
+      const mAngle=-0.6+ping*0.5;
+      const hAngle=0.6-ping*0.5;
+      personWithRacket(me.x,yg,H*0.11,mAngle,false,{legPhase:t,color:'rgba(255,255,255,0.88)'});
+      personWithRacket(her.x,yg,H*0.1,-hAngle,true,{color:'rgba(255,255,255,0.5)'});
+      if(phase===3){
+        // "POINT" moment
+        const pa=clamp(sceneT/0.8,0,1);
+        ctx.save();
+        ctx.font=`700 ${28+pa*14}px 'Playfair Display',serif`;
+        ctx.globalAlpha=pa*(1-Math.max(0,(sceneT-1.5)/0.5));
+        ctx.fillStyle='rgba(255,220,80,0.95)';
+        ctx.textAlign='center';ctx.textBaseline='middle';
+        ctx.fillText('POINT.',W/2,H*0.22);
+        ctx.restore();
+        if(pa>0.5)spawnParticles(W/2,H*0.22,1,{speed:1,upBias:2,rMin:1,rMax:3,color:'rgba(255,220,80,0.8)',gravity:-0.03,decay:0.02});
+      }
+    } else if(phase===4||phase===5){
+      personWithRacket(me.x,yg,H*0.11,-0.2,false,{color:'rgba(255,255,255,0.88)'});
+      person(her.x,yg,H*0.1,{color:'rgba(255,255,255,0.5)'});
+      if(phase===4){
+        // celebration — arm up
+        spawnParticles(me.x,yg-H*0.15,1,{speed:1,upBias:1.5,rMin:1,rMax:3,color:'rgba(255,220,80,0.7)',decay:0.025});
+      }
+    }
+    updateParticles();
+  },
+
+  chess(phase){
+    drawGradBg('#060408','#0c0810');
+    const yg=H*0.82;
+    const tcy=H*0.6;
+    drawTable(W/2,tcy+10,300,1);
+    drawChessBoard(W/2,tcy,200,1);
+    drawGround(yg);
+
+    // pieces scattered
+    const pieces=['♟','♖','♗','♘','♛','♙'];
+    pieces.forEach((p,i)=>{
+      const px=W/2-80+i*32,py=tcy+8;
+      ctx.font=`18px serif`;ctx.fillStyle='rgba(255,255,255,0.6)';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText(p,px,py);
+    });
+
+    const meS=H*0.1;
+    const mex=W*0.32,hey=W*0.68;
+
+    if(phase===0){
+      person(mex,yg,meS,{sitting:true});
+      person(hey,yg,meS*0.95,{color:'rgba(255,255,255,0.45)',legPhase:0.3});
+    } else if(phase===1){
+      person(mex,yg,meS,{sitting:true,lean:Math.sin(t*0.5)*0.01});
+      person(hey,yg,meS*0.95,{color:'rgba(255,255,255,0.5)',lean:-0.04});
+      // floating thought bubble
+      const tb=Math.sin(t*1.5)*3;
+      ctx.font=`14px serif`;ctx.fillStyle='rgba(255,255,255,0.4)';ctx.textAlign='center';
+      ctx.fillText('?',W*0.62,H*0.3+tb);
+    } else if(phase===2||phase===3){
+      person(mex,yg,meS,{sitting:true});
+      person(hey,yg,meS*0.95,{color:'rgba(255,255,255,0.5)',lean:-0.06});
+      // speech bubble from her
+      ctx.save();
+      ctx.strokeStyle='rgba(255,255,255,0.15)';ctx.lineWidth=0.5;
+      ctx.beginPath();ctx.arc(hey,H*0.28,70,0,Math.PI*2);ctx.stroke();ctx.restore();
+    } else if(phase===4){
+      person(mex,yg,meS,{sitting:true,lean:-0.03});
+      person(hey,yg,meS*0.95,{color:'rgba(255,255,255,0.5)'});
+      // checkmate indicator on board
+      const blink=Math.sin(t*4)>0?1:0.3;
+      ctx.save();ctx.globalAlpha=blink;
+      ctx.strokeStyle='rgba(255,220,80,0.6)';ctx.lineWidth=1.5;
+      ctx.strokeRect(W/2+30,tcy-22,22,22);ctx.restore();
+    }
+  },
+
+  dance(phase){
+    drawGradBg('#060408','#0c050e');
+
+    // dance floor tiles
+    const tileW=Math.ceil(W/10)+1,tileH=4;
+    const floorY=H*0.78;
+    for(let row=0;row<tileH;row++){
+      for(let col=-1;col<=10;col++){
+        const energy=Math.abs(Math.sin(t*1.8+col*0.7+row*1.1));
+        const colors=['#1a0a2e','#0a1a2e','#0e1a0a','#1a1a0a'];
+        ctx.fillStyle=colors[(col+row)%4];
+        ctx.globalAlpha=0.3+energy*0.3;
+        ctx.fillRect(col*(W/10),floorY+row*(H*0.055),W/10-1,H*0.05);
+      }
+    }
+    ctx.globalAlpha=1;
+    drawGround(floorY,0.03);
+
+    // spotlights from above
+    [W*0.3,W*0.5,W*0.7].forEach((x,i)=>{
+      const pls=Math.abs(Math.sin(t*1.5+i*1.1));
+      drawSpotlight(x,floorY,180,0.3+pls*0.3);
+    });
+
+    // watchers left and right
+    [-1,0,1].forEach(i=>{
+      const wx=W*0.08+i*W*0.06,bounce=Math.abs(Math.sin(t*2.5+i*0.9));
+      person(wx,floorY-bounce*8,H*0.075,{color:'rgba(255,255,255,0.18)',alpha:1});
+    });
+    [-1,0,1].forEach(i=>{
+      const wx=W*0.88+i*W*0.05,bounce=Math.abs(Math.sin(t*2.5+i*1.1+1));
+      person(wx,floorY-bounce*8,H*0.075,{color:'rgba(255,255,255,0.18)',alpha:1});
+    });
+
+    // me dancing
+    const swing=Math.sin(t*3)*0.06;
+    const danceY=floorY-Math.abs(Math.sin(t*3))*H*0.018;
+    person(W/2,danceY,H*0.115,{
+      color:'rgba(255,255,255,0.9)',
+      legPhase:t*3,armPhase:t*3+1.2,
+      lean:swing
+    });
+
+    if(phase>=2){
+      // her watching, closer
+      const herAlpha=clamp((sceneT)/1,0,0.65);
+      person(W*0.68,floorY,H*0.1,{color:'rgba(255,255,255,0.55)',alpha:herAlpha,lean:-0.07});
+    }
+
+    if(phase===2){
+      // stars appearing around me
+      [0,1,2,3].forEach(i=>{
+        const a=t*1.5+i*Math.PI/2;
+        const r=H*0.09+Math.sin(t*2+i)*H*0.01;
+        drawStar(W/2+Math.cos(a)*r,danceY+Math.sin(a)*r*0.4-H*0.12,8,Math.abs(Math.sin(t*2+i)));
+      });
+    }
+
+    if(phase===4){
+      // Macarena label
+      const ma=clamp(sceneT/0.6,0,1);
+      ctx.save();ctx.globalAlpha=ma;
+      ctx.font=`italic 15px 'Playfair Display',serif`;
+      ctx.fillStyle='rgba(255,255,255,0.5)';ctx.textAlign='center';
+      ctx.fillText('♫  Macarena — Los del Río (1995)',W/2,H*0.2);ctx.restore();
+    }
+
+    if(phase===5){
+      // crowd reacts badly — people slowly leaving
+      const leaveT=clamp(sceneT/2,0,1);
+      ctx.save();ctx.globalAlpha=0.6*leaveT;
+      ctx.font=`12px 'DM Mono',monospace`;
+      ctx.fillStyle='rgba(255,100,80,0.8)';ctx.textAlign='center';
+      ctx.fillText('[ crowd has left. spiritually. ]',W/2,H*0.18);ctx.restore();
+    }
+
+    if(phase===6){
+      // confident solo
+      person(W/2,danceY,H*0.115,{color:'rgba(255,255,255,0.85)',legPhase:t*2,armPhase:t*1.5,lean:Math.sin(t)*0.04});
+    }
+    updateParticles();
+  },
+
+  magic(phase){
+    drawGradBg('#050508','#080510');
+    const yg=H*0.82;
+    drawGround(yg);
+    drawSpotlight(W/2,yg,300,0.9);
+
+    person(W*0.42,yg,H*0.115,{color:'rgba(255,255,255,0.88)'});
+
+    if(phase>=1){
+      // her watching
+      const ha=clamp(sceneT/1,0,0.6);
+      person(W*0.65,yg,H*0.1,{color:'rgba(255,255,255,0.55)',alpha:ha,lean:-0.08});
+    }
+
+    if(phase===1){
+      // deck in hand
+      drawFloatingText('🂠',W*0.42+H*0.04,yg-H*0.25,Math.abs(Math.sin(t*2)),22);
+    }
+
+    if(phase===2){
+      // cards orbiting
+      const suits=['♠','♥','♦','♣','♠','♥'];
+      suits.forEach((s,i)=>{
+        const a=t*1.8+i*(Math.PI*2/suits.length);
+        const r=H*0.12+Math.sin(t*2+i)*H*0.015;
+        ctx.font=`${14+i%3*3}px serif`;
+        ctx.fillStyle=s==='♥'||s==='♦'?'rgba(255,80,80,0.85)':'rgba(255,255,255,0.85)';
+        ctx.textAlign='center';ctx.textBaseline='middle';
+        ctx.fillText(s,W*0.42+Math.cos(a)*r,yg-H*0.22+Math.sin(a)*r*0.4);
+      });
+    }
+
+    if(phase>=3){
+      // REVEAL
+      const revealA=clamp(sceneT/0.8,0,1);
+      // flash
+      ctx.save();ctx.globalAlpha=Math.max(0,0.3-sceneT*0.3);
+      ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.restore();
+
+      // explosion particles on first reveal
+      if(sceneT<0.3&&phase===3)spawnParticles(W/2,yg-H*0.3,4,{speed:3,upBias:2,rMin:2,rMax:6,color:'rgba(255,220,80,0.9)',decay:0.015,gravity:0.05});
+
+      // card revealed
+      ctx.save();ctx.globalAlpha=revealA;
+      ctx.fillStyle='rgba(255,255,255,0.9)';
+      ctx.font=`700 48px 'Playfair Display',serif`;
+      ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText('A♠',W/2,yg-H*0.35);
+      ctx.font=`11px 'DM Mono',monospace`;
+      ctx.fillStyle='rgba(255,255,255,0.35)';
+      ctx.fillText('ace of spades',W/2,yg-H*0.22);
+      ctx.restore();
+      updateParticles();
+    }
+
+    if(phase===4||phase===5){
+      // her shocked reaction
+      spawnParticles(W*0.65,yg-H*0.3,0.5,{speed:0.5,upBias:0.5,rMin:1,rMax:2,color:'rgba(255,180,255,0.5)',decay:0.03,gravity:0.02});
+    }
+    updateParticles();
+  },
+
+  chill(phase){
+    drawGradBg('#04080a','#070a08');
+    const yg=H*0.82;
+    // ambient particles — slow float
+    for(let i=0;i<6;i++){
+      const px=W*0.2+i*W*0.12;
+      const py=H*0.3+Math.sin(t*0.4+i*1.3)*30;
+      ctx.fillStyle=`rgba(255,255,255,${0.025+Math.sin(t*0.5+i)*0.015})`;
+      ctx.beginPath();ctx.arc(px,py,2.5,0,Math.PI*2);ctx.fill();
+    }
+
+    // couch
+    ctx.save();ctx.fillStyle='rgba(255,255,255,0.04)';
+    ctx.beginPath();ctx.roundRect(W/2-160,yg-70,320,70,10);ctx.fill();
+    ctx.beginPath();ctx.roundRect(W/2-170,yg-90,28,90,6);ctx.fill();
+    ctx.beginPath();ctx.roundRect(W/2+142,yg-90,28,90,6);ctx.fill();
+    ctx.restore();
+
+    drawGround(yg,0.04);
+
+    person(W*0.42,yg,H*0.1,{sitting:true,color:'rgba(255,255,255,0.82)',lean:Math.sin(t*0.4)*0.01});
+    person(W*0.62,yg,H*0.095,{sitting:true,color:'rgba(255,255,255,0.5)',lean:-0.05});
+
+    if(phase===1){
+      // "ok boomer" bubble
+      const ba=clamp(sceneT/0.5,0,1);
+      ctx.save();ctx.globalAlpha=ba;
+      ctx.fillStyle='rgba(255,180,80,0.12)';
+      ctx.strokeStyle='rgba(255,180,80,0.3)';ctx.lineWidth=0.5;
+      ctx.beginPath();ctx.roundRect(W*0.56,H*0.45,160,38,20);ctx.fill();ctx.stroke();
+      ctx.font=`13px 'DM Mono',monospace`;
+      ctx.fillStyle='rgba(255,180,80,0.9)';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText('ok boomer.',W*0.56+80,H*0.45+19);
+      ctx.restore();
+    }
+
+    if(phase>=3){
+      // gentle smile moment — close-ish
+      const sa=clamp(sceneT/1.5,0,0.4);
+      ctx.save();ctx.globalAlpha=sa;
+      const g=ctx.createRadialGradient(W/2,yg-H*0.05,0,W/2,yg-H*0.05,200);
+      g.addColorStop(0,'rgba(255,255,220,0.06)');g.addColorStop(1,'rgba(0,0,0,0)');
+      ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.restore();
+    }
+  },
+
+  end(phase){
+    drawGradBg('#000','#05050a');
+    for(let i=0;i<80;i++){
+      const sx=((i*197.3)%1)*W, sy=((i*113.7)%1)*H;
+      const pulse=0.03+0.05*Math.abs(Math.sin(t*0.2+i));
+      ctx.fillStyle=`rgba(255,255,255,${pulse})`;
+      ctx.beginPath();ctx.arc(sx,sy,0.6,0,Math.PI*2);ctx.fill();
+    }
+    const titleA=clamp(t/2,0,1);
+    ctx.save();ctx.globalAlpha=titleA;
+    ctx.font=`700 52px 'Playfair Display',serif`;
+    ctx.fillStyle='rgba(255,255,255,0.85)';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText('fin.',W/2,H/2-20);
+    ctx.font=`300 12px 'DM Mono',monospace`;
+    ctx.fillStyle='rgba(255,255,255,0.25)';
+    ctx.fillText('that\'s the whole story. for now.',W/2,H/2+28);
+    ctx.restore();
+    // hide nav
+    document.getElementById('nav-btn').style.opacity='0';
+    document.getElementById('nav-btn').style.pointerEvents='none';
+  }
+};
+
+// ---- BEAT RUNNER ----
+let lastBeat=-1;
+function runBeat(idx){
+  const beat=BEATS[idx];
+  if(!beat)return;
+  sceneT=0;
+
+  const isTransition=beat.scene==='transition';
+  const wasTransition=idx>0&&BEATS[idx-1].scene==='transition';
+
+  if(idx===0){
+    // first beat — open letterbox
+    setTimeout(()=>document.body.classList.add('open'),400);
+  }
+
+  if(isTransition){
+    wipeIn(()=>{
+      hideSub();
+      if(beat.title)showTitle(beat.chapter,beat.title);
+      updateDots(beat.chapter);
+    });
+  } else {
+    if(wasTransition){
+      // came from transition — just show sub
+      setTimeout(()=>{
+        if(beat.text)showSub(beat.who,beat.text,beat.delay||500);
+        updateDots(beat.chapter);
+      },300);
+    } else {
+      hideSub();
+      if(beat.text)showSub(beat.who,beat.text,beat.delay||400);
+      updateDots(beat.chapter);
+    }
+  }
+}
+
+function advance(){
+  if(transitioning)return;
+  if(beatIdx>=BEATS.length-1)return;
+  beatIdx++;
+  runBeat(beatIdx);
+}
+
+// ---- MAIN LOOP ----
+function loop(){
+  t+=0.016;
+  sceneT+=0.016;
+  const beat=BEATS[beatIdx];
+  if(beat&&scenes[beat.scene]){
+    ctx.clearRect(0,0,W,H);
+    scenes[beat.scene](beat.phase);
+  }
+  requestAnimationFrame(loop);
+}
+
+// ---- INIT ----
+document.getElementById('stage').addEventListener('click',e=>{
+  if(!e.target.closest('#nav-btn'))advance();
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight'||e.key===' ')advance();
+});
+
+runBeat(0);
+loop();
+</script>
+</body>
+</html>
