@@ -200,7 +200,7 @@ resize();window.addEventListener('resize',resize);
 // ---- MATH MAGIC TRICK ----
 // The trick: think of 1-9 → ×9 → add digits (always 9) → subtract 5 = 4
 // We display 4 as her number. Works for any 1-9 input.
-// Steps shown to Ishita:
+// Steps shown to Her:
 const MAGIC_STEPS=[
   'think of a number between <span>1 and 9</span>',
   'multiply it by <span>9</span>',
@@ -244,14 +244,14 @@ function submitMagic(){
 const BEATS=[
   // PROLOGUE
   {scene:'prologue',phase:0,chapter:'',title:'a story about me',who:'',text:'this is not a portfolio.<br>this is not a bio.<br>this is just… <em>me</em>.',delay:700},
-  {scene:'prologue',phase:1,chapter:'',title:'',who:'',text:'somewhere out there, <strong>Ishita</strong> keeps asking who I am.<br>so let me show her.',delay:600},
+  {scene:'prologue',phase:1,chapter:'',title:'',who:'',text:'somewhere out there, <strong>She</strong> keeps asking who I am.<br>so let me show her.',delay:600},
 
   // CHAPTER I
   {scene:'transition',phase:0,chapter:'i.',title:'the court',who:'',text:'',delay:100},
   {scene:'tennis',phase:0,chapter:'i.',title:'',who:'narrator',text:'a lazy sunday. the court. two people.',delay:600},
-  {scene:'tennis',phase:1,chapter:'i.',title:'',who:'ishita',text:'"ok, warm-up point. let\'s go."',delay:600},
+  {scene:'tennis',phase:1,chapter:'i.',title:'',who:'She',text:'"ok, warm-up point. let\'s go."',delay:600},
   {scene:'tennis',phase:2,chapter:'i.',title:'',who:'narrator',text:'she wins the warm-up. clean. confident.',delay:600},
-  {scene:'tennis',phase:3,chapter:'i.',title:'',who:'ishita',text:'"nice try. serve again?"',delay:500},
+  {scene:'tennis',phase:3,chapter:'i.',title:'',who:'She',text:'"nice try. serve again?"',delay:500},
   {scene:'tennis',phase:4,chapter:'i.',title:'',who:'narrator',text:'the real rally begins.',delay:600},
   {scene:'tennis',phase:5,chapter:'i.',title:'',who:'narrator',text:'longer. sharper. the net holds its breath.',delay:600},
   {scene:'tennis',phase:6,chapter:'i.',title:'',who:'narrator',text:'and then — a clean winner down the line.',delay:500},
@@ -260,37 +260,37 @@ const BEATS=[
   // CHAPTER II
   {scene:'transition',phase:1,chapter:'ii.',title:'the board',who:'',text:'',delay:100},
   {scene:'chess',phase:0,chapter:'ii.',title:'',who:'narrator',text:'same afternoon. different game.',delay:700},
-  {scene:'chess',phase:1,chapter:'ii.',title:'',who:'narrator',text:'Ishita watches. quiet at first.',delay:700},
-  {scene:'chess',phase:2,chapter:'ii.',title:'',who:'ishita',text:'"...are you actually calculating<br>15 moves ahead right now?"',delay:600},
-  {scene:'chess',phase:3,chapter:'ii.',title:'',who:'ishita',text:'<em>"nerd."</em>',delay:400,highlight:true},
+  {scene:'chess',phase:1,chapter:'ii.',title:'',who:'narrator',text:'She watches. quiet at first.',delay:700},
+  {scene:'chess',phase:2,chapter:'ii.',title:'',who:'She',text:'"...are you actually calculating<br>15 moves ahead right now?"',delay:600},
+  {scene:'chess',phase:3,chapter:'ii.',title:'',who:'She',text:'<em>"nerd."</em>',delay:400,highlight:true},
   {scene:'chess',phase:4,chapter:'ii.',title:'',who:'me',text:'"i prefer <em>strategically patient.</em><br>checkmate, by the way."',delay:600},
 
   // CHAPTER III
   {scene:'transition',phase:2,chapter:'iii.',title:'the floor',who:'',text:'',delay:100},
   {scene:'dance',phase:0,chapter:'iii.',title:'',who:'narrator',text:'that night. the music drops.',delay:700},
   {scene:'dance',phase:1,chapter:'iii.',title:'',who:'narrator',text:'he doesn\'t look around. he just <em>moves</em>.',delay:700},
-  {scene:'dance',phase:2,chapter:'iii.',title:'',who:'narrator',text:'Ishita notices. the crowd notices.',delay:600},
-  {scene:'dance',phase:3,chapter:'iii.',title:'',who:'ishita',text:'"ok — what song is this? suggest one."',delay:600},
+  {scene:'dance',phase:2,chapter:'iii.',title:'',who:'narrator',text:'She notices. the crowd notices.',delay:600},
+  {scene:'dance',phase:3,chapter:'iii.',title:'',who:'She',text:'"ok — what song is this? suggest one."',delay:600},
   {scene:'dance',phase:4,chapter:'iii.',title:'',who:'me',text:'"Macarena. Los del Río. 1995. timeless."',delay:500},
-  {scene:'dance',phase:5,chapter:'iii.',title:'',who:'ishita',text:'"…bro."',delay:400},
+  {scene:'dance',phase:5,chapter:'iii.',title:'',who:'She',text:'"…bro."',delay:400},
   {scene:'dance',phase:6,chapter:'iii.',title:'',who:'narrator',text:'she walked away. he stood there.<br>something had to save this.',delay:600},
 
   // CHAPTER IV — MAGIC (interactive)
   {scene:'transition',phase:3,chapter:'iv.',title:'the trick',who:'',text:'',delay:100},
-  {scene:'magic',phase:0,chapter:'iv.',title:'',who:'me',text:'"Ishita. wait. just — one thing."',delay:700},
+  {scene:'magic',phase:0,chapter:'iv.',title:'',who:'me',text:'"She. wait. just — one thing."',delay:700},
   {scene:'magic',phase:1,chapter:'iv.',title:'',who:'me',text:'"think of a number. any number."',delay:600},
   {scene:'magic',phase:2,chapter:'iv.',title:'',who:'',text:'',delay:0, magicInput:true}, // show input
   // phase 3 = reveal (jumped to after submit)
   {scene:'magic',phase:3,chapter:'iv.',title:'',who:'me',text:'"your number… was <em>4</em>."',delay:500},
-  {scene:'magic',phase:4,chapter:'iv.',title:'',who:'ishita',text:'"HOW. how did you—"',delay:500},
+  {scene:'magic',phase:4,chapter:'iv.',title:'',who:'She',text:'"HOW. how did you—"',delay:500},
   {scene:'magic',phase:5,chapter:'iv.',title:'',who:'me',text:'"<em>strategically patient.</em>"',delay:500},
 
   // CHAPTER V
   {scene:'transition',phase:4,chapter:'v.',title:'the quiet',who:'',text:'',delay:100},
   {scene:'chill',phase:0,chapter:'v.',title:'',who:'narrator',text:'later. quieter. just the two of them.',delay:700},
-  {scene:'chill',phase:1,chapter:'v.',title:'',who:'ishita',text:'"you\'re kind of a boomer, you know that?"',delay:600},
+  {scene:'chill',phase:1,chapter:'v.',title:'',who:'She',text:'"you\'re kind of a boomer, you know that?"',delay:600},
   {scene:'chill',phase:2,chapter:'v.',title:'',who:'me',text:'"i use dark mode, listen to vinyl,<br>and just did a card trick. pick a lane."',delay:600},
-  {scene:'chill',phase:3,chapter:'v.',title:'',who:'ishita',text:'"…ok. you\'re not a boomer."',delay:500},
+  {scene:'chill',phase:3,chapter:'v.',title:'',who:'She',text:'"…ok. you\'re not a boomer."',delay:500},
   {scene:'chill',phase:4,chapter:'v.',title:'',who:'me',text:'"i know."',delay:400},
   {scene:'end',phase:0,chapter:'',title:'',who:'',text:'',delay:0},
 ];
@@ -633,7 +633,7 @@ const scenes={
       return;
     }
 
-    // Phase 1-2: Ishita wins warm-up
+    // Phase 1-2: She wins warm-up
     if(phase===1||phase===2){
       const rallySpeed=t*2.8;
       const pingPong=(Math.sin(rallySpeed)+1)/2;
@@ -644,16 +644,16 @@ const scenes={
       drawPlayerWithRacket(FAR,yg,H*0.1,-rA+0.1,true,{color:'rgba(255,255,255,0.6)',leftLeg:-Math.sin(t*3)*0.25,rightLeg:Math.sin(t*3)*0.25});
       drawBall(bx,by);
       if(phase===2){
-        // Ishita wins — ball past me
+        // She wins — ball past me
         const wa=clamp(sceneT/0.7,0,1);
         ctx.save();ctx.globalAlpha=wa*(1-clamp((sceneT-1.5)/0.4,0,1));
         ctx.font=`600 20px 'DM Mono',monospace`;ctx.fillStyle='rgba(180,200,255,0.9)';ctx.textAlign='center';
-        ctx.fillText('warm-up: ishita wins.',W/2,H*0.2);ctx.restore();
+        ctx.fillText('warm-up: She wins.',W/2,H*0.2);ctx.restore();
       }
       return;
     }
 
-    // Phase 3: Ishita smug
+    // Phase 3: She smug
     if(phase===3){
       drawPlayerWithRacket(NEAR,yg,H*0.11,-0.2,false,{bodyTilt:0.03});
       drawPerson(FAR,yg,H*0.1,{color:'rgba(255,255,255,0.6)',leftArm:0.6,rightArm:-0.15,bodyTilt:-0.04,headTilt:0.06});
@@ -847,7 +847,7 @@ const scenes={
     const danceY=yg-(phase<=2?Math.abs(Math.sin(dT))*H*0.02:0);
     drawPerson(W/2,danceY,H*0.12,dOpts);
 
-    // Ishita watching (phases 2+)
+    // She watching (phases 2+)
     if(phase>=2){
       const herA=clamp(sceneT/1,0,0.65);
       const herMood=phase>=5?-0.08:0.04;
